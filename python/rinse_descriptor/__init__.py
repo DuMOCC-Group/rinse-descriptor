@@ -51,7 +51,7 @@ from ._structure_factors import (  # noqa: E402
     compute_structure_factors,
 )
 
-__version__ = "3.2.1"
+__version__ = "3.2.2"
 
 
 class _Unset:
@@ -88,7 +88,7 @@ def descriptor(
     atoms: object,
     *,
     params: RinseParams | None = None,
-    form_factor_type: FormFactorType | Literal["xray", "electron", "neutron"] = "xray",
+    form_factor_type: FormFactorType | Literal["xray", "electron", "neutron", "unit"] = "xray",
     set_fixed_uiso: float | None | _Unset = _UNSET,
     debug: bool = False,
 ) -> NDArray[np.float64]:
@@ -105,7 +105,8 @@ def descriptor(
         ``params.flatten`` controls whether the output is a 1-D vector (default
         *True*) or the 2-D ``(n_max, n_l_levels)`` matrix.
     form_factor_type:
-        ``"xray"`` | ``"electron"`` | ``"neutron"``.
+        ``"xray"`` | ``"electron"`` | ``"neutron"`` | ``"unit"``. ``"unit"``
+        assigns a constant scattering factor of 1 to every atom.
     set_fixed_uiso:
         If *None*, use the displacement parameters from the CIF/RES file. If a
         float, discard the reported ADPs and set all atoms to isotropic
@@ -184,7 +185,7 @@ def descriptor_many(
     structures: Sequence[object],
     *,
     params: RinseParams | None = None,
-    form_factor_type: FormFactorType | Literal["xray", "electron", "neutron"] = "xray",
+    form_factor_type: FormFactorType | Literal["xray", "electron", "neutron", "unit"] = "xray",
     set_fixed_uiso: float | None | _Unset = _UNSET,
 ) -> NDArray[np.float64]:
     """Compute the RINSE descriptor for a list of structures.

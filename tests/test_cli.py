@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from rinse_descriptor._cli import _compare_distance
+from rinse_descriptor._cli import _compare_distance, _make_parser
+
+
+@pytest.mark.parametrize("form_factor", ["xray", "electron", "neutron", "unit"])
+def test_form_factor_option(form_factor: str) -> None:
+    args = _make_parser().parse_args(["structure.cif", "--form-factor", form_factor])
+
+    assert args.form_factor_type == form_factor
 
 
 def test_euclidean_compare_distance() -> None:

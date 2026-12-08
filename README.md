@@ -109,8 +109,12 @@ options include:
 # Change descriptor resolution and radial basis
 rinse mystructure.cif --n-max 12 --l-max 48 --radial-basis lin_gaussian
 
+# Use unit scattering factors (one per atom)
+rinse mystructure.cif --form-factor unit
+
 # Use electron or neutron form factors
 rinse mystructure.cif --form-factor electron
+rinse mystructure.cif --form-factor neutron
 
 # Disable normalisation options
 rinse mystructure.cif --no-monopole-normalisation --no-l2
@@ -202,7 +206,8 @@ x = descriptor("mystructure.cif", form_factor_type="electron")
 
 ```
 
-Available `form_factor_type` values: `"xray"` (default), `"electron"`, `"neutron"`.
+Available `form_factor_type` values: `"xray"` (default), `"electron"`, `"neutron"`,
+and `"unit"` (a constant scattering factor of 1 per atom).
 
 ## Locality-sensitive hashing
 
@@ -260,6 +265,77 @@ hash_str = descriptor_hash(x, n_words=5, pca_file="my_pca_components.json")
 ```
 
 The JSON file must contain `"components"` (2-D array) and `"mean"` (1-D array) keys.
+
+### Experimental supervised 32-bit model
+
+An experimental supervised projection is included at
+`python/rinse_descriptor/data/supervised_simhash_components.json`. To use it,
+pass the file through the existing `pca_file` argument:
+
+```python
+hash_str = descriptor_hash(
+    x,
+    n_words=2,
+    pca_file="python/rinse_descriptor/data/supervised_simhash_components.json",
+)
+```
+
+Only the first 32 bits (two words) are supervised; longer hashes append the
+original PCA projections. In five-fold nested validation grouped by connected
+structure families, the supervised hash gave sensitivity 97.12% and specificity
+95.62%, versus 97.00% and 95.48% for the existing 32-bit PCA hash. The estimated
+Youden-index improvement was 0.0026, with a family-cluster bootstrap 95% interval
+of [-0.0095, 0.0157]. Since that interval includes no improvement, the supervised
+model remains opt-in and does not replace the default.
+
+The model can be regenerated from the labeled comparison set and full CSD
+descriptor pickle with `tools/train_supervised_simhash.py`; use `--validate` to
+run the nested evaluation before writing the model.
+
+### Exact-match supervised model
+
+The training tool also supports a zero-Hamming-distance target for same-labeled
+pairs. It selects the distance-penalty weight using nested validation of exact
+hash matches and writes a separate
+`python/rinse_descriptor/data/supervised_simhash_zero_same_components.json`
+model, leaving the earlier supervised model and default unchanged. Exact matching
+is not achievable for every labeled pair: same-pair transitivity already forces
+421 CASE2 pairs to share a bin, and the trainer reports that conflict count.
+On the current nested family-grouped validation, the zero-distance model's
+exact-bin sensitivity was 20.09% (specificity 100.00%), compared with 22.42%
+(99.97%) for the existing 32-bit PCA hash. The exact-bin Youden difference had
+a family-cluster bootstrap 95% interval of [-0.0412, -0.0042]. Thus, explicitly
+targeting zero distance did not improve exact-bin classification on this data;
+the model is retained as an experiment, not a recommended replacement.
+
+### Supervised 16-bit hash
+
+The trainer also supports a one-word model selected for best-radius Youden J.
+To keep the selected transitivity policy, pass `--conflicts-as-different`; this
+relabels every pair in a conflicting same-pair component as different. This
+model does not impose exact equality on same pairs. Validate and generate it with:
+
+```bash
+uv run tools/train_supervised_simhash.py \
+  --pairs path/to/2020-SameDifferent-rinse.pkl \
+  --csd-descriptors csd_descriptors.pkl \
+  --n-bits 16 \
+  --conflicts-as-different \
+  --validate
+```
+
+The output is
+`python/rinse_descriptor/data/supervised_simhash_16bit_components.json`. Use it
+with `descriptor_hash(..., n_words=1, pca_file=...)`. Its validation metrics
+report the best Hamming-radius classifier; a hash alone does not apply that
+classification radius. Five-fold nested family-grouped validation selected a
+radius of 3 in every fold. On the conflict-adjusted labels, sensitivity and
+specificity were 92.20% and 89.54% (Youden J 0.817), versus 90.50% and 86.82%
+(J 0.773) for the 16-bit PCA hash. The family-cluster bootstrap 95% interval
+for the Youden improvement was [0.0103, 0.0724]. Exact-bin performance was
+lower than PCA (35.66% vs 44.38% same sensitivity), so this model is for
+radius-based comparison, not exact bin equality. The full-descriptor cosine
+threshold remained stronger (97.91% sensitivity, 92.38% specificity).
 
 ## Development
 

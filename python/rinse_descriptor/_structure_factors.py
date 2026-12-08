@@ -23,6 +23,7 @@ Form-factor choices
 * ``"xray"``    — Waasmaier-Kirfel 1995 X-ray form factors
 * ``"electron"``— Electron scattering factors
 * ``"neutron"`` — Neutron coherent scattering lengths
+* ``"unit"``    — Constant scattering factor of 1 for every atom
 
 Structure factor types
 ----------------------
@@ -63,6 +64,7 @@ class FormFactorType(_StringEnum):
     XRAY = "xray"
     ELECTRON = "electron"
     NEUTRON = "neutron"
+    UNIT = "unit"
 
 
 class StructureFactorType(_StringEnum):
@@ -129,7 +131,7 @@ def compute_structure_factors(
     xrs: Any,
     *,
     sin_theta_over_lambda_max: float = 2.0,
-    form_factor_type: FormFactorType | Literal["xray", "electron", "neutron"] = "xray",
+    form_factor_type: FormFactorType | Literal["xray", "electron", "neutron", "unit"] = "xray",
     structure_factor_type: StructureFactorType | Literal["F", "F2"] = "F2",
     set_fixed_uiso: float | None = None,
     debug: bool = False,
@@ -143,7 +145,7 @@ def compute_structure_factors(
     sin_theta_over_lambda_max:
         Resolution cutoff; default 2.0 Å⁻¹ → |G| ≤ 4.0 Å⁻¹.
     form_factor_type:
-        Scattering factor type. ``"xray"`` | ``"electron"`` | ``"neutron"``.
+        Scattering factor type. ``"xray"`` | ``"electron"`` | ``"neutron"`` | ``"unit"``.
     structure_factor_type:
         Output structure factor type. ``"F2"`` | ``"F"``.
     set_fixed_uiso:
@@ -253,7 +255,14 @@ def _calc_cctbx(
             sc.u_iso = set_fixed_uiso
             scs[i] = sc
 
-    xrs_calc.scattering_type_registry(table=_CCTBX_TABLES[ff_type])
+    if ff_type == FormFactorType.UNIT:
+        from cctbx.eltbx.xray_scattering import gaussian
+
+        registry = xrs_calc.scattering_type_registry(table="wk1995")
+        for scattering_type in registry.type_index_pairs_as_dict():
+            registry.assign(scattering_type, gaussian(1.0))
+    else:
+        xrs_calc.scattering_type_registry(table=_CCTBX_TABLES[ff_type])
 
     fc_asym = xrs_calc.structure_factors(
         d_min=d_min, anomalous_flag=True, algorithm="direct"

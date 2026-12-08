@@ -262,7 +262,7 @@ class TestStructureFactors:
         refls = compute_structure_factors(ylid, structure_factor_type="F2")
         assert np.all(refls.intensities >= 0.0)
 
-    @pytest.mark.parametrize("ff_type", ["xray", "electron", "neutron"])
+    @pytest.mark.parametrize("ff_type", ["xray", "electron", "neutron", "unit"])
     def test_form_factor_types(self, nacl: object, ff_type: str) -> None:
         refls = compute_structure_factors(
             nacl,
@@ -270,6 +270,46 @@ class TestStructureFactors:
             form_factor_type=ff_type,
         )
         assert len(refls) > 0
+
+    def test_unit_form_factor_is_constant_and_preserves_occupancy(self, tmp_path: Path) -> None:
+        cif_path = tmp_path / "unit_form_factor.cif"
+        cif_path.write_text(
+            """data_unit
+_symmetry_space_group_name_H-M 'P 1'
+_cell_length_a 5.0
+_cell_length_b 5.0
+_cell_length_c 5.0
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+    _atom_site_label
+    _atom_site_type_symbol
+    _atom_site_fract_x
+    _atom_site_fract_y
+    _atom_site_fract_z
+    _atom_site_occupancy
+    _atom_site_U_iso_or_equiv
+    C1 C 0.0 0.0 0.0 0.5 0.05
+"""
+        )
+        xrs = load_cif(cif_path)
+
+        unit = compute_structure_factors(
+            xrs,
+            sin_theta_over_lambda_max=0.5,
+            form_factor_type="unit",
+            set_fixed_uiso=0.0,
+        )
+        damped = compute_structure_factors(
+            xrs,
+            sin_theta_over_lambda_max=0.5,
+            form_factor_type="unit",
+            set_fixed_uiso=0.1,
+        )
+
+        np.testing.assert_allclose(unit.intensities, 0.25)
+        assert np.all(damped.intensities < unit.intensities)
 
     @pytest.mark.parametrize("sf_type", ["F2", "F"])
     def test_structure_factor_types(self, silicon: object, sf_type: str) -> None:

@@ -151,9 +151,9 @@ def _make_parser() -> argparse.ArgumentParser:
     sf.add_argument(
         "--form-factor",
         default="xray",
-        choices=["xray", "electron", "neutron"],
+        choices=["xray", "electron", "neutron", "unit"],
         dest="form_factor_type",
-        help="Atomic form factor type.",
+        help="Atomic form factor type; 'unit' assigns a factor of 1 to every atom.",
     )
 
     # Hash
@@ -236,7 +236,7 @@ def _parse_cell(cell: str) -> str | list[float]:
 def _compute_one(
     structure_path: str,
     params: object,
-    form_factor_type: Literal["xray", "electron", "neutron"],
+    form_factor_type: Literal["xray", "electron", "neutron", "unit"],
     want_hash: bool,
     hash_words: int,
     *,
@@ -320,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.compare,
                 params,
                 form_factor_type=cast(
-                    Literal["xray", "electron", "neutron"], args.form_factor_type
+                    Literal["xray", "electron", "neutron", "unit"], args.form_factor_type
                 ),
                 want_hash=False,
                 hash_words=args.hash_words,
@@ -342,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
                 str(path),
                 params,
                 form_factor_type=cast(
-                    Literal["xray", "electron", "neutron"], args.form_factor_type
+                    Literal["xray", "electron", "neutron", "unit"], args.form_factor_type
                 ),
                 want_hash=args.hash,
                 hash_words=args.hash_words,
