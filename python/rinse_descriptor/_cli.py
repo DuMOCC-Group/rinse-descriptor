@@ -155,6 +155,11 @@ def _make_parser() -> argparse.ArgumentParser:
         dest="form_factor_type",
         help="Atomic form factor type; 'unit' assigns a factor of 1 to every atom.",
     )
+    sf.add_argument(
+        "--exclude-hydrogen",
+        action="store_true",
+        help="Exclude hydrogen and deuterium atoms from structure inputs (not .hkl).",
+    )
 
     # Hash
     h = p.add_argument_group("locality-sensitive hash")
@@ -243,12 +248,15 @@ def _compute_one(
     cell: str | None = None,
     space_group: str | None = None,
     max_missing_fraction: float = 0.01,
+    exclude_hydrogen: bool = False,
 ) -> tuple[object, str | None]:
     """Return (array, hash_str|None).  Raises on error."""
-    from . import RinseParams, descriptor, descriptor_from_hkl, descriptor_hash
+    from . import RinseParams, descriptor, descriptor_from_hkl, descriptor_hash, load_structure
 
     assert isinstance(params, RinseParams)
     if Path(structure_path).suffix.lower() == ".hkl":
+        if exclude_hydrogen:
+            raise ValueError("--exclude-hydrogen cannot be used with measured .hkl inputs")
         if cell is None:
             raise ValueError("a .hkl input requires --cell (a .cif/.res/.ins file or cell params)")
         vec = descriptor_from_hkl(
@@ -259,8 +267,15 @@ def _compute_one(
             max_missing_fraction=max_missing_fraction,
         )
     else:
+        atoms: object = structure_path
+        if exclude_hydrogen:
+            xrs = load_structure(structure_path)
+            xrs = xrs.select(~xrs.hd_selection())
+            if xrs.scatterers().size() == 0:
+                raise ValueError("no atoms remain after excluding hydrogen and deuterium")
+            atoms = xrs
         vec = descriptor(
-            structure_path,
+            atoms,
             params=params,
             form_factor_type=form_factor_type,
         )
@@ -327,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
                 cell=args.cell,
                 space_group=args.space_group,
                 max_missing_fraction=args.max_missing_fraction,
+                exclude_hydrogen=args.exclude_hydrogen,
             )
         except Exception as exc:  # noqa: BLE001
             print(f"ERROR: {args.compare}: {exc}", file=sys.stderr)
@@ -349,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
                 cell=args.cell,
                 space_group=args.space_group,
                 max_missing_fraction=args.max_missing_fraction,
+                exclude_hydrogen=args.exclude_hydrogen,
             )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{input_file}: {exc}")

@@ -2890,7 +2890,7 @@ wheels = [
 
 [[package]]
 name = "rinse-descriptor"
-version = "3.2.2"
+version = "3.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "cctbx-base", marker = "python_full_version >= '3.9'" },

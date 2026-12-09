@@ -116,9 +116,16 @@ rinse mystructure.cif --form-factor unit
 rinse mystructure.cif --form-factor electron
 rinse mystructure.cif --form-factor neutron
 
+# Exclude hydrogen and deuterium from structure calculations
+rinse mystructure.cif --exclude-hydrogen
+
 # Disable normalisation options
 rinse mystructure.cif --no-monopole-normalisation --no-l2
 ```
+
+`--exclude-hydrogen` excludes hydrogen and deuterium from every structure,
+including the `--compare` reference. It cannot be used with measured `.hkl`
+inputs, whose intensities already include all atomic contributions.
 
 Measured `.hkl` files require a cell and space group. The cell can be read
 from a CIF/RES/INS file or supplied as six comma-separated values:
